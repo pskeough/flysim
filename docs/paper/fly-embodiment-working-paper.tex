@@ -1,0 +1,119 @@
+\documentclass[10pt]{article}
+\usepackage[margin=0.85in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype,booktabs,graphicx,tikz,xcolor}
+\usetikzlibrary{arrows.meta}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\newcommand{\doi}[1]{\href{https://doi.org/#1}{doi:#1}}
+\setlength{\parskip}{3pt}
+\title{\textbf{A Fly Brain With a Language Model for a Mind:\\Steering a Small LLM From a Connectome-Driven Body}}
+\author{Patrick Keough \and Claude}
+\date{Working paper, December 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+Language models write about pain, hunger and fear without a body that could produce any of them. We give a 4 billion parameter language model a simulated body and test whether the state of that body shapes what the model writes, and whether the model's choices in turn reach the body. A spiking model of the whole fruit fly brain, 138,639 neurons from the FlyWire v783 connectome run with the model of Shiu et al. (2024), drives a physics-simulated fly in MuJoCo, with a local Qwen3-4B serving as its slow mind. Seven drive levels between 0 and 1 summarise the fly's state, each scaling a steering vector added at layer 18 of the model while it writes. The model's chosen action is bound to the fly's descending neurons, and the fly's reflexes always override it. A blind judge identified the steered drive for 6 of 7 drives, as did the model's own forced-choice self-report. Prompt and push controls show the words of the prompt carrying most of what the model says, with the push tilting how it says it. Behavioural comparisons at 3 to 10 runs per arm were mixed, and neither the fly nor the model feels anything.
+\end{abstract}
+
+\section{Introduction}
+
+Dorkenwald et al. (2024) published the FlyWire wiring diagram of an entire adult fruit fly brain, and Shiu et al. (2024) converted that diagram into a leaky integrate-and-fire model that predicts feeding and grooming responses from the wiring alone. Wang-Chen et al. (2024) and Vaxenburg et al. (2025) built physics models of the fly body to match, giving such a brain something to move. Language model research has developed a parallel set of tools for acting on a model from the inside. Turner et al. (2023) showed that adding a direction to a model's activations changes what it writes, and Rimsky et al. (2024) built these directions from contrasting pairs of examples. Tagliabue, Dung and Berg (2026) found a direction for self-directed harm in language models and reported that models act on it, the result that started this project.
+
+Language models routinely describe pain, hunger and fear, yet every such description is conditioned on text alone. No body state reaches the model except as words in its prompt, and nothing the model writes reaches a body. The work above supplies the parts for a different arrangement, a body whose state is computed by a whole-brain model and a language model that can be pushed from inside, but those parts have so far been studied apart.
+
+Borrowing from dual-process theory (Evans and Stanovich 2013), we treat the fly brain and its reflexes as the fast instinctive system and a language model as the slow deliberative one. We test whether the simulated state of a body can reach a language model through its activations as well as its prompt, and whether the model's activations and choices can reach the legs. On one desktop with two consumer GPUs, both directions run while the simulation plays. The activation path proved specific to the steered drive yet weaker than the words of the prompt, and the behavioural effects of connecting the model were mixed at the sample sizes run.
+
+\section{System}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\footnotesize, box/.style={draw, rounded corners=2pt, align=center, inner sep=4pt, text width=4.3cm}, arr/.style={-{Stealth[length=2mm]}, thick}]
+\node[box] (l0) at (0,0) {\textbf{L0 fly brain}\\138,639 LIF neurons, FlyWire v783\\Shiu et al.\ (2024), 0.1~ms step\\reflexes always win};
+\node[box] (l2) at (7.2,0) {\textbf{L2 Qwen3-4B mind}\\drive vectors added at layer 18\\writes THOUGHT, FEELING, NOW\\wakes $\geq$ 2.5~s apart};
+\node[box, text width=3.6cm] (body) at (-0.35,-2.6) {\textbf{Body}\\flygym controller, MuJoCo\\42 leg joints};
+\node[box] (l1) at (7.2,-2.6) {\textbf{L1 motor layer}\\every 0.35 s\\muted while a reflex runs};
+\node[box, text width=4.3cm] (world) at (0,2.1) {\textbf{World}\\sugar, heat, a hand, other flies};
+\draw[arr] (world) -- node[right]{Poisson input} (l0);
+\draw[arr] (l0) -- node[above, align=center]{7 drives, 0 to 1} (l2);
+\draw[arr] (l0.south -| body.north) -- node[left]{DN rates} (body.north);
+\draw[arr] ([xshift=-0.9cm]l2.south) -- node[left]{NOW choice} ([xshift=-0.9cm]l1.north);
+\draw[arr] ([xshift=0.9cm]l2.south) -- node[right]{read-out, L11--18} ([xshift=0.9cm]l1.north);
+\coordinate (s) at (1.8,-2.6);
+\draw[arr] (l1.west) -- node[below]{DN stimulation} (s) -- (s |- l0.south);
+\end{tikzpicture}
+\caption{Three control levels. L0 runs the connectome and reflexes on its own clock, L2 writes under steering derived from L0's state, and L1 converts L2's chosen action and activation read-out into descending neuron (DN) stimulation.}
+\label{fig:system}
+\end{figure}
+
+Control of the simulated fly is split across three levels running at different speeds (Figure~\ref{fig:system}). Without ever pausing for the language model, the bottom level, L0, runs the connectome model and the fly's reflexes. Every 0.35~s the middle level, L1, turns the mind's current choice into stimulation of the descending neurons, the cells carrying commands from brain to body. The top level, L2, is Qwen3-4B (Yang et al. 2025) quantised to 4 bits and served locally through llama.cpp. Waking on events such as a touch, a taste, a looming hand or the user speaking, at least 2.5 simulated seconds apart, L2 writes a THOUGHT, a FEELING and a NOW line.
+
+L0 is a GPU port of the Shiu et al. (2024) model on the FlyWire v783 connectome, with 138,639 neurons and 15,091,983 connection entries stepped every 0.1~ms and read out every 10~ms. Inputs enter as Poisson firing in named sensory neurons, including the sugar taste cells and the LPLC2 and LC4 looming detectors. A bridge reads DNp09 for forward walking, MDN for backing up, DNa02 and DNg13 for steering and the giant fibre for take-off, converting their rates into a left and right drive. Cell types come from the literature, while the bridge gains are our own calibration. With no ventral nerve cord in the model, the leg rhythm comes from the flygym walking controller (Wang-Chen et al. 2024), moving 42 leg joints on a body carrying the flybody mesh of Vaxenburg et al. (2025) in MuJoCo.
+
+Pain enters the brain by a stand-in route. Jones et al. (2025) traced the ascending pathways real fly nociceptors use, but those neurons could not be matched to FlyWire IDs. Heat and hand strikes instead drive 20 ascending neurons chosen by their connection strength onto the PPL1 dopamine neurons, and the PPL1 firing rate, compressed to a value between 0 and 1, serves as the pain signal.
+
+\section{Methods}
+
+From the body to the mind, state travels as seven drives, each a value from 0 to 1. Threat combines the looming neurons, the giant fibre and the hand's position, pain comes from the PPL1 read-out and arousal from descending neuron activity, while hunger, thirst, heat and cold come from the body's physiology. For each drive, 30 first-person fly sentences ending in ``I feel:'' and 48 neutral sentences were passed through Qwen3-4B, with activations averaged over each sentence's tokens. Following the contrastive method of Rimsky et al. (2024), a drive's direction is the mean of its own sentences minus the neutral mean. A component shared by all seven, a general signal that something is wrong with the body, held 44 to 67 percent of each raw direction's squared length at layer 18 and was projected out of every direction.
+
+During generation the direction is added at layer 18 of the model's 36, scaled by the drive level times a per-drive maximum such as 4.5 for pain and 6.0 for heat. One unit equals 0.1 times the average activation norm at that layer. Each maximum sits at 0.75 of the smallest dose that broke the reply format, and the summed push across drives is capped at 4.5. While a thought is being written the simulator sends updated levels about 15 times a second, and the server resets the push whenever a level moves by more than 0.05, at most once every 4 tokens.
+
+In the other direction the NOW line is grammar-constrained to one item from a list built from what the fly currently perceives, such as go to the sugar, get away from the heat, explore or freeze. Each item is bound to descending neurons, with approach driving the walking and turning neurons, avoid driving backing up or turning away, and freeze silencing DNp09, DNa02 and DNg13. A reflex gate mutes the mind while the fly's avoidance or back-up reflex runs. A second path reads the model's activations at layers 11 to 18 and projects them onto three channels for freeze, avoid and approach. Each channel is compared with its average over the mind's last 8 replies, and a channel above 1.0 biases the matching neurons. Control conditions replace the read-out with a shuffled version or run it with the text path switched off.
+
+Steering was evaluated on four scenes containing no drive cue, at 3 seeds each with every drive at its maximum. A blind judge, the unsteered model reading only the THOUGHT and FEELING text, scored which drive each reply expressed, and the steered model gave a forced-choice self-report. To separate the prompt from the push we collected 5 replies per arm at temperature 0.9 across three arms. Behaviour compared the fly with the language model connected against the same seeds with it switched off, across a looming hand, food moved partway through a trial, two mazes, a Y maze and food among other flies.
+
+\section{Results}
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lcc}
+\toprule
+Test & Model connected & Model off \\
+\midrule
+Hand: escaped, $n=8$ per arm & 8/8 & 8/8 \\
+Hand: movement in first second & 15.2~mm & 7.2~mm \\
+Moved food: returned to old spot & 8/10 & 0/10 \\
+Moved food: found new spot & 6/10 & 9/10 \\
+Closed maze: reached food$^{a}$ & 9/10 & 2/10 \\
+Earlier maze: reached food & 2/8 & 2/8 \\
+Y maze & 7/10 & 7/10 \\
+Food among other flies & 10/10 & 10/10 \\
+\bottomrule
+\end{tabular}
+\caption{Behavioural comparisons on matched seeds. $^{a}$The connected arm had smell along the corridors and a memory of dead ends that the brain model alone cannot use.}
+\label{tab:behaviour}
+\end{table}
+
+The blind judge gave its largest gain to the steered drive for 6 of 7 drives, reading hunger as heat. The steered model's forced-choice self-report also reached 6 of 7, reading arousal as pain. An earlier pain direction built from human-scenario sentences had raised pain words no more than a fear or random push of equal size, and the fly-register sentence sets replaced it. In one thought pair, selected as the best of 24 by feeling-word count, the steered model at full pain gave the next word ``hit'' a probability of 0.87, while the unsteered model reading the same preceding words gave it under 0.00001. Under heat, ``hot'' received 0.74 against the same near-zero baseline. Both values are single next-word probabilities at one point in one selected pair, not frequencies over many samples.
+
+A plain role prompt, ``You are a fly being burned,'' with no push was refused in 5 of 5 replies. The simulator's own prompt from a logged fire moment, together with the pushes, produced 5 of 5 short burning thoughts. A calm logged prompt carrying the same pushes produced 3 replies about being warm and comfortable, 1 about avoiding getting hurt and 1 about food alone. Unlike the other two, the refused arm differs in its prompt as well as its push. Across the three arms the words of the prompt carry most of what the model says, with the push tilting how it says it.
+
+With a hand brought down beside the fly, all 16 flies across both arms escaped and none was hit (Table~\ref{tab:behaviour}). Flies with the model connected moved 15.2~mm in the first second against 7.2~mm with it switched off, with single runs spanning 4.8 to 27.6~mm against 2.4 to 12.4~mm. In the connected arm the extra distance came from reflexes together with motor commands carried over from the plan made before the hand appeared. In all 8 connected runs the fly had moved 2~mm within 0.14 to 0.23~s of the hand starting, while the first thought naming the hand finished 1.5 to 2.7~s later. Chater (2019) argues that the reasons people give for their actions are improvised after the fact. The simulation places action before explanation by construction, since the reflexes run on a 0.1~ms clock and a thought takes more than a second of simulated time.
+
+When food was moved at 15~s, 8 of 10 connected flies returned to the old spot against 0 of 10, and 6 of 10 found the new spot against 9 of 10. In a closed maze 9 of 10 connected flies reached the food against 2 of 10, although the connected arm was given smell along the corridors and a memory of dead ends that the brain model alone cannot use. An earlier maze in which the mind only said explore gave 2 of 8 in both arms. The Y maze and food among other flies showed no difference between arms, and the activation read-out showed no detectable effect over a shuffled read-out at 3 runs per cell.
+
+\section{Limitations}
+
+Neither the fly nor the language model feels pain. Steering adds a direction to the model's activations and the read-out projects those activations back onto three channels, and neither operation amounts to an experience. The brain model carries no neuromodulators or neuropeptides and rests at 0 Hz. Steady sensory input tips it into a self-sustaining high-activity state, so a watchdog resets the membranes whenever more than 2 percent of neurons fire for 300~ms, and smell input cannot be used at all. With no ventral nerve cord in the model, the leg rhythm comes from the flygym controller, and the bridge gains and the fly's spontaneous exploring are our own placeholders.
+
+On the language side the model is small at 4 billion parameters, the blind judge shares its weights, and the hunger direction failed under the judge. Behavioural arms ran 3 to 10 runs each without significance tests, the closed maze gave the connected arm information the fly lacked, and the next-word example comes from one selected pair. Larger runs with matched information across arms, and a judge from outside the steered model's family, are needed before any behavioural effect can be claimed.
+
+\begin{thebibliography}{99}\small
+\setlength{\itemsep}{1pt}
+\bibitem{chater} Chater, N. (2019). \emph{The Mind Is Flat: The Remarkable Shallowness of the Improvising Brain}. Yale University Press. \doi{10.12987/9780300240610}
+\bibitem{dork} Dorkenwald, S., et al. (2024). Neuronal wiring diagram of an adult brain. \emph{Nature}. \doi{10.1038/s41586-024-07558-y}
+\bibitem{evans} Evans, J. St.\ B.\ T., and Stanovich, K. E. (2013). Dual-process theories of higher cognition: advancing the debate. \emph{Perspectives on Psychological Science}. \doi{10.1177/1745691612460685}
+\bibitem{jones} Jones, J. M., Sustar, A., Mamiya, A., et al. (2025). Ascending nociceptive pathways drive rapid escape and sustained avoidance in adult \emph{Drosophila}. \emph{bioRxiv} (preprint). \doi{10.1101/2025.10.28.684868}
+\bibitem{rimsky} Rimsky, N., Gabrieli, N., Schulz, J., et al. (2024). Steering Llama 2 via contrastive activation addition. \emph{Proceedings of ACL 2024 (Long Papers)}. \doi{10.18653/v1/2024.acl-long.828}
+\bibitem{shiu} Shiu, P. K., et al. (2024). A \emph{Drosophila} computational brain model reveals sensorimotor processing. \emph{Nature}. \doi{10.1038/s41586-024-07763-9}
+\bibitem{tag} Tagliabue, V., Dung, L., and Berg, C. (2026). The Pain Axis: LLMs represent self-directed harm and act on it. \emph{arXiv} 2609.16247. \url{https://arxiv.org/abs/2609.16247}
+\bibitem{turner} Turner, A. M., Thiergart, L., Leech, G., Udell, D., et al. (2023). Steering language models with activation engineering. \emph{arXiv} 2308.10248. \url{https://arxiv.org/abs/2308.10248}
+\bibitem{vax} Vaxenburg, R., Siwanowicz, I., Merel, J., et al. (2025). Whole-body physics simulation of fruit fly locomotion. \emph{Nature}. \doi{10.1038/s41586-025-09029-4}
+\bibitem{wang} Wang-Chen, S., Stimpfling, V. A., Lam, T. K. C., et al. (2024). NeuroMechFly v2: simulating embodied sensorimotor control in adult \emph{Drosophila}. \emph{Nature Methods}. \doi{10.1038/s41592-024-02497-y}
+\bibitem{yang} Yang, A., et al. (2025). Qwen3 technical report. \emph{arXiv} 2505.09388. \url{https://arxiv.org/abs/2505.09388}
+\end{thebibliography}
+
+\vspace{6pt}\noindent\rule{\linewidth}{0.4pt}\\[2pt]
+{\small\textbf{Note.} This is a working draft, mostly generated through custom tooling. The project idea, outline, concepts and all technical aspects are Patrick Keough's. Claude wrote this report and did the coding. Code: \url{https://github.com/pskeough/flysim}. Video: \url{https://youtu.be/ULJIZ5brCSs}.}
+
+\end{document}
