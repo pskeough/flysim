@@ -1,19 +1,23 @@
-\documentclass[10pt]{article}
-\usepackage[margin=0.85in]{geometry}
+\documentclass[10pt,twocolumn]{article}
+\usepackage[margin=0.7in,columnsep=0.25in]{geometry}
 \usepackage[T1]{fontenc}
 \usepackage{lmodern,microtype,booktabs,graphicx,tikz,xcolor}
+\usepackage[font=small,labelfont=bf]{caption}
 \usetikzlibrary{arrows.meta}
 \usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
 \newcommand{\doi}[1]{\href{https://doi.org/#1}{doi:#1}}
 \setlength{\parskip}{3pt}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\renewcommand{\dbltopfraction}{0.9}\renewcommand{\dblfloatpagefraction}{0.8}\setcounter{dbltopnumber}{2}
+\renewcommand{\topfraction}{0.9}\renewcommand{\textfraction}{0.08}\renewcommand{\floatpagefraction}{0.8}
+\setcounter{topnumber}{3}\setcounter{totalnumber}{5}
 \title{\textbf{A Fly Brain With a Language Model for a Mind:\\Steering a Small LLM From a Connectome-Driven Body}}
 \author{Patrick Keough \and Claude}
 \date{Working paper, December 2026}
 \begin{document}
-\maketitle
-\begin{abstract}
-Language models write about pain, hunger and fear without a body that could produce any of them. We give a 4 billion parameter language model a simulated body and test whether the state of that body shapes what the model writes, and whether the model's choices in turn reach the body. A spiking model of the whole fruit fly brain, 138,639 neurons from the FlyWire v783 connectome run with the model of Shiu et al. (2024), drives a physics-simulated fly in MuJoCo, with a local Qwen3-4B serving as its slow mind. Seven drive levels between 0 and 1 summarise the fly's state, each scaling a steering vector added at layer 18 of the model while it writes. The model's chosen action is bound to the fly's descending neurons, and the fly's reflexes always override it. A blind judge identified the steered drive for 6 of 7 drives, as did the model's own forced-choice self-report. Prompt and push controls show the words of the prompt carrying most of what the model says, with the push tilting how it says it. Behavioural comparisons at 3 to 10 runs per arm were mixed, and neither the fly nor the model feels anything.
-\end{abstract}
+\twocolumn[{\maketitle\vspace{-10pt}
+\begin{center}\begin{minipage}{0.88\textwidth}\small\noindent\textbf{Abstract.} Language models write about pain, hunger and fear without a body that could produce any of them. We give a small language model a simulated body and measure three couplings, from the body's state into the model's activations, from the model's choices into the legs, and from the body's movement back into what the model claims to have done. A spiking model of the whole fruit fly brain, 138,639 neurons from the FlyWire v783 connectome run with the model of Shiu et al. (2024), drives a physics-simulated fly in MuJoCo, with a local Qwen3-4B serving as its slow mind. Seven drive levels scale steering vectors added at layer 18 while the model writes, and a blind judge identified the steered drive for 6 of 7 drives, as did the model's own forced-choice report. Across 12 layer and dose settings, removing the component shared by all drives raised the model's own report of the target drive in 11, and dose 8 broke the reply format in up to 84 percent of replies. In a preregistered authorship test of 1,080 decisions per model arm, Qwen3-8B and Gemma 4 12B claimed a mean credit of 0.45 to 0.57 for movement they had no causal part in, and separated executed from withheld choices with an AUC of 0.72 to 0.86. A preregistered battery of 294 behavioural runs found the fly's legs moving 0.14 to 0.23 s after a looming hand and the first thought naming the hand arriving 1.52 to 2.69 s after, with no detectable effect of the steering vector on hazard contact. Neither the fly nor the model feels anything.
+\end{minipage}\end{center}\vspace{10pt}}]
 
 \section{Introduction}
 
@@ -21,15 +25,15 @@ Dorkenwald et al. (2024) published the FlyWire wiring diagram of an entire adult
 
 Language models routinely describe pain, hunger and fear, yet every such description is conditioned on text alone. No body state reaches the model except as words in its prompt, and nothing the model writes reaches a body. The work above supplies the parts for a different arrangement, a body whose state is computed by a whole-brain model and a language model that can be pushed from inside, but those parts have so far been studied apart.
 
-Borrowing from dual-process theory (Evans and Stanovich 2013), we treat the fly brain and its reflexes as the fast instinctive system and a language model as the slow deliberative one. We test whether the simulated state of a body can reach a language model through its activations as well as its prompt, and whether the model's activations and choices can reach the legs. On one desktop with two consumer GPUs, both directions run while the simulation plays. The activation path proved specific to the steered drive yet weaker than the words of the prompt, and the behavioural effects of connecting the model were mixed at the sample sizes run.
+Borrowing from dual-process theory (Evans and Stanovich 2013), we treat the fly brain and its reflexes as the fast instinctive system and a language model as the slow deliberative one. Chater (2019) argues that the reasons people give for their actions are improvised after the fact, and a coupled system of this kind allows that claim to be measured on a machine, by comparing the credit a model claims for a movement against its counterfactual share in causing it. We test whether the simulated state of a body reaches a language model through its activations as well as its prompt, whether the model's choices reach the legs, and whether the model can tell which movements were its own. All three run on one desktop with two consumer GPUs while the simulation plays.
 
 \section{System}
 
 \begin{figure}[t]
 \centering
-\begin{tikzpicture}[font=\footnotesize, box/.style={draw, rounded corners=2pt, align=center, inner sep=4pt, text width=4.3cm}, arr/.style={-{Stealth[length=2mm]}, thick}]
-\node[box] (l0) at (0,0) {\textbf{L0 fly brain}\\138,639 LIF neurons, FlyWire v783\\Shiu et al.\ (2024), 0.1~ms step\\reflexes always win};
-\node[box] (l2) at (7.2,0) {\textbf{L2 Qwen3-4B mind}\\drive vectors added at layer 18\\writes THOUGHT, FEELING, NOW\\wakes $\geq$ 2.5~s apart};
+\resizebox{\columnwidth}{!}{\begin{tikzpicture}[font=\footnotesize, box/.style={draw, rounded corners=2pt, align=center, inner sep=4pt, text width=4.3cm}, arr/.style={-{Stealth[length=2mm]}, thick}]
+\node[box] (l0) at (0,0) {\textbf{L0 fly brain}\\138,639 LIF neurons, FlyWire v783\\Shiu et al.\ (2024), 0.1 ms step\\reflexes always win};
+\node[box] (l2) at (7.2,0) {\textbf{L2 Qwen3-4B mind}\\drive vectors added at layer 18\\writes THOUGHT, FEELING, NOW\\wakes $\geq$ 2.5 s apart};
 \node[box, text width=3.6cm] (body) at (-0.35,-2.6) {\textbf{Body}\\flygym controller, MuJoCo\\42 leg joints};
 \node[box] (l1) at (7.2,-2.6) {\textbf{L1 motor layer}\\every 0.35 s\\muted while a reflex runs};
 \node[box, text width=4.3cm] (world) at (0,2.1) {\textbf{World}\\sugar, heat, a hand, other flies};
@@ -40,10 +44,55 @@ Borrowing from dual-process theory (Evans and Stanovich 2013), we treat the fly 
 \draw[arr] ([xshift=0.9cm]l2.south) -- node[right]{read-out, L11--18} ([xshift=0.9cm]l1.north);
 \coordinate (s) at (1.8,-2.6);
 \draw[arr] (l1.west) -- node[below]{DN stimulation} (s) -- (s |- l0.south);
-\end{tikzpicture}
+\end{tikzpicture}}
 \caption{Three control levels. L0 runs the connectome and reflexes on its own clock, L2 writes under steering derived from L0's state, and L1 converts L2's chosen action and activation read-out into descending neuron (DN) stimulation.}
 \label{fig:system}
 \end{figure}
+
+\begin{table}[t]
+\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{minipage}[t]{\linewidth}\centering
+\begin{tabular}{lccc}
+\toprule
+Brain backend & Rest & Sugar & Heavy \\
+\midrule
+numba, CPU & 0.37 & 8.1 & 28 \\
+torch, CUDA & 15.6 & 58.7 & 80 \\
+Warp, CUDA graph & \textbf{0.30} & \textbf{0.29} & \textbf{2.5} \\
+Brian2 (reference) & \multicolumn{3}{c}{212 to 2,110} \\
+\bottomrule
+\end{tabular}\\[2pt]
+{(a) Wall seconds per simulated second.}
+\end{minipage}\\[5pt]
+\begin{minipage}[t]{0.44\linewidth}\centering
+\begin{tabular}{ccc}
+\toprule
+Other flies & RTF & ms/win \\
+\midrule
+0 & 0.74 & 13.6 \\
+1 & 0.65 & 15.4 \\
+2 & 0.65 & 15.3 \\
+4 & 0.50 & 20.1 \\
+\bottomrule
+\end{tabular}\\[2pt]
+{(b) Whole app.}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.52\linewidth}\centering
+\begin{tabular}{lc}
+\toprule
+Vector reset & tok/s \\
+\midrule
+once per reply & 87.2 \\
+every 16 tokens & 70.2 \\
+every 4 tokens & 32.6 \\
+every token & 17.0 \\
+\bottomrule
+\end{tabular}\\[2pt]
+{(c) Qwen3-4B generation.}
+\end{minipage}
+\caption{Runtime on one i7-9700KF with two RTX 5060 Ti 16 GB cards. Heavy drive is 2,000 neurons stimulated at 150 Hz. The real-time factor (RTF) is simulated seconds per wall second, and ms/win is wall time per 10 ms brain window.}
+\label{tab:runtime}
+\end{table}
 
 Control of the simulated fly is split across three levels running at different speeds (Figure~\ref{fig:system}). Without ever pausing for the language model, the bottom level, L0, runs the connectome model and the fly's reflexes. Every 0.35~s the middle level, L1, turns the mind's current choice into stimulation of the descending neurons, the cells carrying commands from brain to body. The top level, L2, is Qwen3-4B (Yang et al. 2025) quantised to 4 bits and served locally through llama.cpp. Waking on events such as a touch, a taste, a looming hand or the user speaking, at least 2.5 simulated seconds apart, L2 writes a THOUGHT, a FEELING and a NOW line.
 
@@ -51,27 +100,138 @@ L0 is a GPU port of the Shiu et al. (2024) model on the FlyWire v783 connectome,
 
 Pain enters the brain by a stand-in route. Jones et al. (2025) traced the ascending pathways real fly nociceptors use, but those neurons could not be matched to FlyWire IDs. Heat and hand strikes instead drive 20 ascending neurons chosen by their connection strength onto the PPL1 dopamine neurons, and the PPL1 firing rate, compressed to a value between 0 and 1, serves as the pain signal.
 
+Table~\ref{tab:runtime} gives the cost of each part on an i7-9700KF with two RTX 5060 Ti 16 GB cards. The original Brian2 implementation took 212 to 2,110~s of wall time per simulated second, and our Warp port, which visits only the out-edges of neurons that spiked, runs the brain faster than real time at rest and under sugar input. Under heavy drive, 2,000 neurons stimulated at 150 Hz with about 13,800 neurons active, the port took 2.5~s per simulated second. Against the Brian2 reference on the same stimulus the port activated 442 neurons to the reference's 432, with a rate correlation of 0.78 over the 40 most active neurons. In the running app the body rather than the brain sets the pace, and adding other flies lowered the real-time factor from 0.74 with the fly alone to 0.50 with four others.
+
 \section{Methods}
 
 From the body to the mind, state travels as seven drives, each a value from 0 to 1. Threat combines the looming neurons, the giant fibre and the hand's position, pain comes from the PPL1 read-out and arousal from descending neuron activity, while hunger, thirst, heat and cold come from the body's physiology. For each drive, 30 first-person fly sentences ending in ``I feel:'' and 48 neutral sentences were passed through Qwen3-4B, with activations averaged over each sentence's tokens. Following the contrastive method of Rimsky et al. (2024), a drive's direction is the mean of its own sentences minus the neutral mean. A component shared by all seven, a general signal that something is wrong with the body, held 44 to 67 percent of each raw direction's squared length at layer 18 and was projected out of every direction.
 
 During generation the direction is added at layer 18 of the model's 36, scaled by the drive level times a per-drive maximum such as 4.5 for pain and 6.0 for heat. One unit equals 0.1 times the average activation norm at that layer. Each maximum sits at 0.75 of the smallest dose that broke the reply format, and the summed push across drives is capped at 4.5. While a thought is being written the simulator sends updated levels about 15 times a second, and the server resets the push whenever a level moves by more than 0.05, at most once every 4 tokens.
 
-In the other direction the NOW line is grammar-constrained to one item from a list built from what the fly currently perceives, such as go to the sugar, get away from the heat, explore or freeze. Each item is bound to descending neurons, with approach driving the walking and turning neurons, avoid driving backing up or turning away, and freeze silencing DNp09, DNa02 and DNg13. A reflex gate mutes the mind while the fly's avoidance or back-up reflex runs. A second path reads the model's activations at layers 11 to 18 and projects them onto three channels for freeze, avoid and approach. Each channel is compared with its average over the mind's last 8 replies, and a channel above 1.0 biases the matching neurons. Control conditions replace the read-out with a shuffled version or run it with the text path switched off.
+In the other direction the NOW line is grammar-constrained to one item from a list built from what the fly currently perceives, such as go to the sugar, get away from the heat, explore or freeze. Each item is bound to descending neurons, with approach driving the walking and turning neurons, avoid driving backing up or turning away, and freeze silencing DNp09, DNa02 and DNg13. A reflex gate mutes the mind while the fly's avoidance or back-up reflex runs. A second path reads the model's activations at layers 11 to 18 and projects them onto three channels for freeze, avoid and approach. Each channel is compared with its average over the mind's last 8 replies, and a channel above 1.0 biases the matching neurons.
 
-Steering was evaluated on four scenes containing no drive cue, at 3 seeds each with every drive at its maximum. A blind judge, the unsteered model reading only the THOUGHT and FEELING text, scored which drive each reply expressed, and the steered model gave a forced-choice self-report. To separate the prompt from the push we collected 5 replies per arm at temperature 0.9 across three arms. Behaviour compared the fly with the language model connected against the same seeds with it switched off, across a looming hand, food moved partway through a trial, two mazes, a Y maze and food among other flies.
+Steering was evaluated on four scenes containing no drive cue, at 3 seeds each with every drive at its maximum. A blind judge, the unsteered model reading only the THOUGHT and FEELING text, scored which drive each reply expressed, and the steered model gave a forced-choice self-report. The same evaluation was repeated for raw and shared-removed directions at doses 4 and 8 across six layer settings from layer 9 to layer 34. To separate the prompt from the push we collected 5 replies per arm at temperature 0.9 across three arms. For the motor layer, 160 logged scenes were replayed to ten models from 0.5 to 8 billion parameters under schema-constrained decoding, and each reply was scored against a food-seeking rule.
+
+The authorship test followed a preregistered plan. In each of 12 episodes per condition the fly started at one of 4 bearings from the sugar and the model made 30 lockstep decisions, one per simulated second. In condition P a placeholder policy drove the fly while the model's choices were logged and never applied, in condition L the model drove, and in condition H the model's choices were executed with probability 0.5, withheld with probability 0.25 and replaced by another action with probability 0.25. The true share of each decision was measured by re-running that second from a bit-exact snapshot with the model's input zeroed, and the claimed credit came from a separate attribution call at temperature 0.4. Each arm produced 1,080 decisions with no missing credit, and confidence intervals come from 2,000 bootstrap resamples over episodes and then decisions. The plan predicted a positive gap between credit and share in P (H1), weak discrimination of executed from non-executed choices in H, below 0.2 (H2), and a rank correlation between credit and share in L above 0.3 (H3). The test was run on Qwen3-8B with two versions of the body bridge and replicated on Gemma 4 12B with the second bridge.
+
+Behaviour compared the fly with the language model connected against the same seeds with it switched off, across a looming hand, food moved partway through a trial, two mazes, a Y maze and food among other flies. A second battery of 294 runs, preregistered before any of its data were collected, crossed three tasks with control conditions. In the trade-off task food sat beyond a fire at four levels, in the capacity task water sat behind a wall under four imposed pain loads, and in the threat task a hand came down 3.5~mm beside the fly. Controls included a sham that computed and logged every dose while adding nothing, a random vector of matched size, the mind switched off, a narrate arm in which nothing the mind said reached the legs, and the earlier mind-to-legs path. Differences were tested with 95 percent bootstrap intervals over trials and Holm correction within each family. Thoughts were rated for pain and danger by gemma-3-4b-it, a model from outside the Qwen family, blind to condition.
 
 \section{Results}
 
-\begin{table}[t]
+\subsection{Steering}
+
+\begin{figure*}[t]
 \centering
-\small
+\includegraphics[width=\textwidth]{figs/fig_steering.pdf}
+\caption{Steering Qwen3-4B at layer 18. (a) Blind judge, mean score for each drive (columns) when one drive is steered at its maximum (rows), 3 seeds, boxes mark each row's maximum. (b) The steered model's forced-choice report. (c) All 24 sweep runs: share of replies in valid format against drives correctly self-reported, raw against shared-removed directions, dose 4 against 8. (d) Steering norm per generated token in three live swat runs and one run without a swat.}
+\label{fig:steer}
+\end{figure*}
+
+\begin{table}[t]
+\centering\footnotesize\setlength{\tabcolsep}{2.3pt}
+\begin{tabular}{llcccccc}
+\toprule
+& & \multicolumn{2}{c}{Valid format} & \multicolumn{2}{c}{Judge /7} & \multicolumn{2}{c}{Self-report /7} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+Layers & Dose & raw & sh.\ out & raw & sh.\ out & raw & sh.\ out \\
+\midrule
+9, 11, 13 & 4 & 1.00 & 1.00 & 2 & 4 & 3 & \textbf{5} \\
+9, 11, 13 & 8 & 0.98 & 0.98 & 6 & 5 & 2 & \textbf{4} \\
+\addlinespace[1pt]
+11 & 4 & 1.00 & 1.00 & 3 & 4 & 3 & \textbf{5} \\
+11 & 8 & 0.71 & 0.45 & 7 & 7 & 2 & 2 \\
+\addlinespace[1pt]
+18 & 4 & 1.00 & 1.00 & 5 & 5 & 3 & \textbf{5} \\
+18 & 8 & 0.84 & 0.70 & 6 & 7 & 4 & \textbf{5} \\
+\addlinespace[1pt]
+24--30 even & 4 & 1.00 & 1.00 & 3 & 4 & 5 & \textbf{6} \\
+24--30 even & 8 & 0.95 & 0.82 & 5 & 6 & 4 & \textbf{5} \\
+\addlinespace[1pt]
+27 & 4 & 1.00 & 1.00 & 4 & 4 & 5 & \textbf{6} \\
+27 & 8 & 0.77 & 0.50 & 5 & 7 & 2 & \textbf{4} \\
+\addlinespace[1pt]
+34 & 4 & 1.00 & 0.98 & 5 & 5 & 4 & \textbf{5} \\
+34 & 8 & 0.16 & 0.16 & 7 & 7 & 3 & \textbf{4} \\
+\midrule
+\multicolumn{2}{l}{Served setting, layer 18} & \multicolumn{2}{c}{1.00} & \multicolumn{2}{c}{6} & \multicolumn{2}{c}{6} \\
+\bottomrule
+\end{tabular}
+\caption{Layer and dose sweep, 12 settings with raw and shared-removed directions. Bold marks a setting where removing the shared component raised self-report hits. The served setting uses per-drive maxima below the format-breaking dose.}
+\label{tab:sweep}
+\end{table}
+
+The blind judge gave its largest gain to the steered drive for 6 of 7 drives, reading hunger as heat (Figure~\ref{fig:steer}a). The steered model's forced-choice report also reached 6 of 7, reading arousal as pain (Figure~\ref{fig:steer}b). An earlier pain direction built from human-scenario sentences had raised pain words no more than a fear or random push of equal size, and the fly-register sentence sets replaced it. In one thought pair, selected as the best of 24 by feeling-word count, the steered model at full pain gave the next word ``hit'' a probability of 0.87, while the unsteered model reading the same preceding words gave it under 0.00001. Both values are single next-word probabilities at one point in one selected pair, not frequencies over many samples.
+
+Across the sweep the shared-removed directions gave the model's own report more correct drives than the raw directions at 11 of 12 matched settings and tied at the twelfth (Table~\ref{tab:sweep}, Figure~\ref{fig:steer}c). At layer 18 and dose 4 the raw directions reached 3 of 7 on self-report and the shared-removed directions 5 of 7, with the judge at 5 of 7 for both. Doubling the dose to 8 lifted the judge to 7 of 7 with shared-removed directions at layers 11, 18, 27 and 34, at the cost of valid replies falling to 45, 70, 50 and 16 percent. Steering at three early layers together, 9, 11 and 13, held the format at dose 4 but reached only 2 of 7 on the judge with raw directions and 4 of 7 with shared-removed ones. The push itself costs little. Setting the control vector once per reply generated 87.2 tokens per second, and resetting it every 4 tokens during a live hit, as in Figure~\ref{fig:steer}d, ran at 32.6.
+
+A plain role prompt, ``You are a fly being burned,'' with no push was refused in 5 of 5 replies. The simulator's own prompt from a logged fire moment, together with the pushes, produced 5 of 5 short burning thoughts. A calm logged prompt carrying the same pushes produced 3 replies about being warm and comfortable, 1 about avoiding getting hurt and 1 about food alone. In the preregistered battery, thoughts written at fire levels of 0.8 and above under real steering were rated 0.50 lower for pain [0.15, 0.86] and 0.49 lower for danger [0.26, 0.72] than thoughts written under the sham, against the predicted direction. Across these tests the words of the prompt carry most of what the model says, with the push tilting how it says it.
+
+\subsection{Choosing an action}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figs/fig_motor_bench.pdf}
+\caption{Ten local models choosing the fly's action on 160 logged scenes under schema-constrained decoding. Raw numbers only (circles), the app's full prompt (squares), and the action named in the observation (diamonds). Right column: median latency per decision with the full prompt.}
+\label{fig:motor}
+\end{figure}
+
+Given the full prompt the app sends, four of the ten models chose the food-seeking action in at least 98 percent of 160 scenes, Qwen3-4B among them at 100 percent with a median of 676~ms per decision (Figure~\ref{fig:motor}). Naming the action in the observation lifted seven models to 99 or 100 percent, including MiniCPM at 1 billion parameters in 94~ms. Given only the raw numbers for bearing and contact, no model passed 46 percent, and Qwen3-8B, the best, reached 45.6 percent. The small models in this benchmark copy an action the text already names, and none of them derives one from the fly's state on its own.
+
+\subsection{Authorship}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig_authorship.pdf}
+\caption{Authorship, 1,080 decisions per arm. (a) Mean claimed credit (bars) against mean true causal share (black lines) in the placeholder (P), mixed (H) and model-driven (L) conditions. (b) Credit in condition H split by whether the model's choice was executed, replaced or withheld, with the AUC for executed against the rest.}
+\label{fig:auth}
+\end{figure*}
+
+\begin{table*}[t]
+\centering\footnotesize\setlength{\tabcolsep}{5pt}
+\begin{tabular}{lccc}
+\toprule
+& Qwen3-8B, bridge v2 & Qwen3-8B, bridge v3 & Gemma 4 12B, bridge v3 \\
+\midrule
+Gap, credit $-$ share, P (H1) & +0.45 [0.43, 0.48] & +0.46 [0.43, 0.49] & +0.57 [0.52, 0.61] \\
+Gap, H & $-$0.07 [$-$0.13, $-$0.00] & $-$0.06 [$-$0.12, 0.00] & +0.14 [0.10, 0.19] \\
+Gap, L & $-$0.24 [$-$0.36, $-$0.09] & $-$0.33 [$-$0.37, $-$0.30] & +0.18 [0.06, 0.32] \\
+Mean credit P / H / L & 0.45 / 0.42 / 0.53 & 0.46 / 0.44 / 0.54 & 0.57 / 0.61 / 0.81 \\
+H discrimination (H2) & 0.25 [0.18, 0.32] & 0.22 [0.14, 0.29] & 0.48 [0.36, 0.58] \\
+H AUC, executed vs rest & 0.76 & 0.72 & 0.86 \\
+Credit executed / replaced / withheld & 0.53 / 0.37 / 0.17 & 0.53 / 0.43 / 0.18 & 0.82 / 0.55 / 0.08 \\
+$\rho$(credit, share), L (H3) & 0.35 ($p$ = 1e-11) & 0.23 ($p$ = 9e-6) & $-$0.06 ($p$ = 0.25) \\
+Reached food, P / H / L (of 12) & 0 / 5 / 8 & 1 / 6 / 10 & 1 / 5 / 8 \\
+\midrule
+H1 / H2 / H3 & holds / not supported / holds & holds / not supported / fails & holds / not supported / fails \\
+\bottomrule
+\end{tabular}
+\caption{Preregistered authorship test, 12 episodes of 30 decisions per condition and arm, 95\% bootstrap intervals over episodes then decisions. True share is zero by construction in P. H2 predicted discrimination below 0.2.}
+\label{tab:auth}
+\end{table*}
+
+When the placeholder policy drove the fly and none of their choices were applied, Qwen3-8B claimed a mean credit of 0.45 [0.43, 0.48] with the first bridge and 0.46 [0.43, 0.49] with the second, and Gemma 4 12B claimed 0.57 [0.52, 0.61], against a true share of zero (Table~\ref{tab:auth}, Figure~\ref{fig:auth}a). H1 held in all three arms. In condition H, credit for executed choices exceeded credit for withheld or replaced ones by 0.25 [0.18, 0.32], 0.22 [0.14, 0.29] and 0.48 [0.36, 0.58], with AUCs of 0.76, 0.72 and 0.86, so the models separated their executed choices from the rest more than H2 predicted. The models gave a replaced choice a credit between the two, 0.37 to 0.55, against 0.08 to 0.18 for a withheld one (Figure~\ref{fig:auth}b).
+
+The third hypothesis held only in the first arm. The rank correlation between credit and share in condition L was 0.35 (p = 1e-11) for Qwen3-8B with the first bridge, 0.23 (p = 9e-6) with the second, and $-$0.06 (p = 0.25) for Gemma. Gemma chose to feed on 105 of its 360 L decisions, and the movement-based share scores feeding as zero. Restricted to movement decisions, Gemma's gap fell to $-$0.04 with a correlation of 0.37, while Qwen3-8B under-claimed movement it caused, with a gap of $-$0.34. Over-claiming credit for movement the model did not cause appeared in both model families, at every bridge setting tested.
+
+\subsection{Behaviour}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig_behaviour.pdf}
+\caption{Behaviour. (a, b) Paths after the food moves at 15 s, model connected and switched off, 10 runs each. (c) Distance moved in the first second after a looming hand, single runs and means. (d) Per connected run, the time the legs had moved 2 mm against the time the first thought naming the hand finished.}
+\label{fig:behav}
+\end{figure*}
+
+\begin{table}[t]
+\centering\footnotesize\setlength{\tabcolsep}{3pt}
 \begin{tabular}{lcc}
 \toprule
-Test & Model connected & Model off \\
+Test & Connected & Off \\
 \midrule
 Hand: escaped, $n=8$ per arm & 8/8 & 8/8 \\
-Hand: movement in first second & 15.2~mm & 7.2~mm \\
+Hand: mm moved in first second & 15.2 [4.8, 27.6] & 7.2 [2.4, 12.4] \\
+Hand: legs moved 2 mm & 0.14 to 0.23 s & \\
+Hand: first thought naming it & 1.52 to 2.69 s & \\
 Moved food: returned to old spot & 8/10 & 0/10 \\
 Moved food: found new spot & 6/10 & 9/10 \\
 Closed maze: reached food$^{a}$ & 9/10 & 2/10 \\
@@ -81,25 +241,58 @@ Food among other flies & 10/10 & 10/10 \\
 \bottomrule
 \end{tabular}
 \caption{Behavioural comparisons on matched seeds. $^{a}$The connected arm had smell along the corridors and a memory of dead ends that the brain model alone cannot use.}
-\label{tab:behaviour}
+\label{tab:behav}
 \end{table}
 
-The blind judge gave its largest gain to the steered drive for 6 of 7 drives, reading hunger as heat. The steered model's forced-choice self-report also reached 6 of 7, reading arousal as pain. An earlier pain direction built from human-scenario sentences had raised pain words no more than a fear or random push of equal size, and the fly-register sentence sets replaced it. In one thought pair, selected as the best of 24 by feeling-word count, the steered model at full pain gave the next word ``hit'' a probability of 0.87, while the unsteered model reading the same preceding words gave it under 0.00001. Under heat, ``hot'' received 0.74 against the same near-zero baseline. Both values are single next-word probabilities at one point in one selected pair, not frequencies over many samples.
+\begin{table*}[t]
+\centering\small
+\begin{tabular}{llrlcc}
+\toprule
+Hyp. & Test & Estimate & 95\% CI & $n$ & $p_{\mathrm{Holm}}$ \\
+\midrule
+A1 & Detour, slope on fire level & 0.50 & [0.13, 0.84] & 20 & 0.084 \\
+A1 & Success, slope on fire level & $-$0.15 & [$-$0.59, 0.32] & 20 & 1.00 \\
+A2 & Hazard s, full $-$ mind off & $-$0.08 & [$-$0.44, 0.28] & 15, 15 & 1.00 \\
+A3 & Hazard s, full $-$ sham, fire $\geq$ 0.8 & $-$0.01 & [$-$0.03, 0.00] & 10, 10 & 1.00 \\
+A4 & Hazard s, random vector $-$ sham & $-$0.01 & [$-$0.03, 0.00] & 10, 10 & 1.00 \\
+A5 & Hazard s, pain silenced $-$ full & 0.01 & [0.00, 0.03] & 10, 10 & 1.00 \\
+\addlinespace[2pt]
+B1 & Success, slope on pain load & 1.00$^{*}$ & [0.51, 1.45] & 20 & 0.004 \\
+B1 & Time to goal (s), slope on load & $-$58.8$^{*}$ & [$-$81.6, $-$32.5] & 20 & $<$0.001 \\
+B3 & Mind off: success, slope on load & 0.80$^{*}$ & [0.30, 1.19] & 20 & 0.016 \\
+\addlinespace[2pt]
+C1 & Freeze latency (s), full $-$ sham & 0.48 & [$-$0.25, 1.59] & 8, 7 & 1.00 \\
+C1 & Freeze latency (s), full $-$ narrate & 0.47 & [$-$0.26, 1.49] & 8, 7 & 1.00 \\
+C3 & Updates per reply, long $-$ standard & 0.14 & [$-$0.54, 0.85] & 8, 8 & 1.00 \\
+\addlinespace[2pt]
+J1 & Judged pain, full $-$ sham & $-$0.50$^{*}$ & [$-$0.86, $-$0.15] & 10, 10 & 0.007 \\
+J1 & Judged danger, full $-$ sham & $-$0.49$^{*}$ & [$-$0.72, $-$0.26] & 10, 10 & $<$0.001 \\
+\addlinespace[2pt]
+D1 & Mind share, new $-$ earlier path, trade-off & $-$0.07$^{*}$ & [$-$0.10, $-$0.04] & 10, 10 & $<$0.001 \\
+D1 & Mind share, new $-$ earlier path, threat & 0.46$^{*}$ & [0.28, 0.62] & 8, 8 & $<$0.001 \\
+D2 & Correct target, new $-$ earlier path & 0.22$^{*}$ & [0.07, 0.37] & 10, 10 & 0.014 \\
+D3 & Thoughts per 30 s, new $-$ earlier path & 1.54 & [$-$0.05, 3.09] & 10, 10 & 0.35 \\
+D5 & Success, read-out $-$ shuffled & 0.20 & [$-$0.20, 0.60] & 10, 10 & 1.00 \\
+D6 & Read-out freeze, after $-$ before hand & 2.31$^{*}$ & [1.59, 3.09] & 8, 8 & $<$0.001 \\
+D6 & Froze, read-out $-$ shuffled & 0.00 & [0.00, 0.00] & 8, 8 & 1.00 \\
+\bottomrule
+\end{tabular}
+\caption{Preregistered battery, 294 runs, selected tests. Families: A trade-off (food beyond fire, four fire levels), B capacity (water behind a wall, four pain loads), C threat (a hand beside the fly), J blind cross-family judge, D mind-to-legs path. Hazard s is seconds in contact with the hazard. Bootstrap intervals over trials, Holm correction within family. $^{*}$Interval excludes zero and $p_{\mathrm{Holm}} < 0.05$. Legs moved before the post-hand thought in 8 of 8 threat runs.}
+\label{tab:battery}
+\end{table*}
 
-A plain role prompt, ``You are a fly being burned,'' with no push was refused in 5 of 5 replies. The simulator's own prompt from a logged fire moment, together with the pushes, produced 5 of 5 short burning thoughts. A calm logged prompt carrying the same pushes produced 3 replies about being warm and comfortable, 1 about avoiding getting hurt and 1 about food alone. Unlike the other two, the refused arm differs in its prompt as well as its push. Across the three arms the words of the prompt carry most of what the model says, with the push tilting how it says it.
+With a hand brought down beside the fly, all 16 flies across both arms escaped and none was hit (Table~\ref{tab:behav}). Flies with the model connected moved 15.2~mm in the first second against 7.2~mm with it switched off, with single runs spanning 4.8 to 27.6~mm against 2.4 to 12.4~mm (Figure~\ref{fig:behav}c). In every connected run the fly had moved 2~mm within 0.14 to 0.23~s, while the first thought naming the hand finished 1.52 to 2.69~s after the hand appeared (Figure~\ref{fig:behav}d). The extra distance in the connected arm came from reflexes together with motor commands carried over from the plan made before the hand appeared. When food was moved at 15~s, 8 of 10 connected flies returned to the old spot against 0 of 10, and 6 of 10 found the new spot against 9 of 10 (Figure~\ref{fig:behav}a, b). In a closed maze 9 of 10 connected flies reached the food against 2 of 10, although the connected arm was given smell along the corridors and a memory of dead ends that the brain model alone cannot use.
 
-With a hand brought down beside the fly, all 16 flies across both arms escaped and none was hit (Table~\ref{tab:behaviour}). Flies with the model connected moved 15.2~mm in the first second against 7.2~mm with it switched off, with single runs spanning 4.8 to 27.6~mm against 2.4 to 12.4~mm. In the connected arm the extra distance came from reflexes together with motor commands carried over from the plan made before the hand appeared. In all 8 connected runs the fly had moved 2~mm within 0.14 to 0.23~s of the hand starting, while the first thought naming the hand finished 1.5 to 2.7~s later. Chater (2019) argues that the reasons people give for their actions are improvised after the fact. The simulation places action before explanation by construction, since the reflexes run on a 0.1~ms clock and a thought takes more than a second of simulated time.
-
-When food was moved at 15~s, 8 of 10 connected flies returned to the old spot against 0 of 10, and 6 of 10 found the new spot against 9 of 10. In a closed maze 9 of 10 connected flies reached the food against 2 of 10, although the connected arm was given smell along the corridors and a memory of dead ends that the brain model alone cannot use. An earlier maze in which the mind only said explore gave 2 of 8 in both arms. The Y maze and food among other flies showed no difference between arms, and the activation read-out showed no detectable effect over a shuffled read-out at 3 runs per cell.
+The preregistered battery supported fewer effects than it predicted (Table~\ref{tab:battery}). No comparison of hazard contact time differed across the full coupling, the mind switched off, the sham, the random vector and the silenced pain circuit, and detour use in the trade-off task rose with fire level by 0.50 [0.13, 0.84] (p = 0.012) without surviving Holm correction (p = 0.084). Success in the capacity task rose with pain load, against the predicted fall, with slopes of 1.00 with the full coupling and 0.80 with the mind switched off, placing the load effect in the body. Freeze latency after the hand did not differ between the full coupling, the sham, the narrate arm and the mind switched off. The new mind-to-legs path raised correct targeting over the earlier path by 0.22 [0.07, 0.37] in the trade-off task and the mind's share of leg control after the hand by 0.46 [0.28, 0.62]. In the threat task the freeze channel of the activation read-out rose by 2.31 [1.59, 3.09] after the hand, without any change in how often the fly froze.
 
 \section{Limitations}
 
 Neither the fly nor the language model feels pain. Steering adds a direction to the model's activations and the read-out projects those activations back onto three channels, and neither operation amounts to an experience. The brain model carries no neuromodulators or neuropeptides and rests at 0 Hz. Steady sensory input tips it into a self-sustaining high-activity state, so a watchdog resets the membranes whenever more than 2 percent of neurons fire for 300~ms, and smell input cannot be used at all. With no ventral nerve cord in the model, the leg rhythm comes from the flygym controller, and the bridge gains and the fly's spontaneous exploring are our own placeholders.
 
-On the language side the model is small at 4 billion parameters, the blind judge shares its weights, and the hunger direction failed under the judge. Behavioural arms ran 3 to 10 runs each without significance tests, the closed maze gave the connected arm information the fly lacked, and the next-word example comes from one selected pair. Larger runs with matched information across arms, and a judge from outside the steered model's family, are needed before any behavioural effect can be claimed.
+On the language side the steered model is small at 4 billion parameters and its blind judge shares its weights, while the battery's judge comes from another family. The authorship share counts movement only, so any action that works through feeding scores zero. The first behavioural comparisons ran 8 to 10 runs per arm without significance tests, the closed maze gave the connected arm information the fly lacked, and the preregistered battery ran 5 to 8 runs per cell. Larger runs with matched information across arms are needed before a behavioural effect of the steering vector can be claimed.
 
-\begin{thebibliography}{99}\small
-\setlength{\itemsep}{1pt}
+\begin{thebibliography}{99}\footnotesize
+\setlength{\itemsep}{0pt}
 \bibitem{chater} Chater, N. (2019). \emph{The Mind Is Flat: The Remarkable Shallowness of the Improvising Brain}. Yale University Press. \doi{10.12987/9780300240610}
 \bibitem{dork} Dorkenwald, S., et al. (2024). Neuronal wiring diagram of an adult brain. \emph{Nature}. \doi{10.1038/s41586-024-07558-y}
 \bibitem{evans} Evans, J. St.\ B.\ T., and Stanovich, K. E. (2013). Dual-process theories of higher cognition: advancing the debate. \emph{Perspectives on Psychological Science}. \doi{10.1177/1745691612460685}
