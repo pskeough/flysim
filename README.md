@@ -10,7 +10,7 @@ Everything runs on your own Windows PC. No account or API key is needed.
 
 ## Paper and video
 
-A 4-page working paper describes the system and its measurements: [docs/paper/fly-embodiment-working-paper.pdf](docs/paper/fly-embodiment-working-paper.pdf) (LaTeX source beside it). The video: [I Gave an AI a Real Fly Brain. Then I Tortured It.](https://youtu.be/ULJIZ5brCSs)
+A working paper reports the system and its measurements (steering sweep, motor-model bench, authorship test, preregistered behaviour battery): [docs/paper/fly-embodiment-working-paper.pdf](docs/paper/fly-embodiment-working-paper.pdf) (LaTeX source and figures beside it). The video: [I Gave an AI a Real Fly Brain. Then I Tortured It.](https://youtu.be/ULJIZ5brCSs)
 
 ## What runs
 
